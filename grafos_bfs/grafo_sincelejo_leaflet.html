@@ -1,0 +1,93 @@
+
+<div id="map" style="width:100%;height:520px;border-radius:12px;overflow:hidden;"></div>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const NODES = [
+  {id:'N00',name:'UAJS Sede E',       type:'uni', lat:9.3047, lon:-75.3978},
+  {id:'N01',name:'UAJS Sede C',       type:'uni', lat:9.3021, lon:-75.3889},
+  {id:'N02',name:'UNISUCRE',          type:'uni', lat:9.2967, lon:-75.4012},
+  {id:'N03',name:'CECAR',             type:'uni', lat:9.3180, lon:-75.4120},
+  {id:'N04',name:'IPS SEYSA',         type:'ips', lat:9.3058, lon:-75.3942},
+  {id:'N05',name:'Clínica Las Américas',type:'ips',lat:9.3040, lon:-75.3960},
+  {id:'N06',name:'Terminal',          type:'mov', lat:9.2880, lon:-75.3850},
+  {id:'N07',name:'Mercado',           type:'com', lat:9.3012, lon:-75.3921},
+  {id:'N08',name:'Av. Alfonso López', type:'mov', lat:9.3025, lon:-75.3898},
+  {id:'N09',name:'Parque Santander',  type:'ref', lat:9.3001, lon:-75.3930},
+  {id:'N10',name:'Calle 30 / Troncal',type:'mov', lat:9.3080, lon:-75.4050},
+  {id:'N11',name:'Pta. Roja',         type:'ref', lat:9.2970, lon:-75.4015},
+];
+const EDGES = [
+  ['N00','N01',8,300],['N00','N05',12,200],['N00','N08',6,400],
+  ['N01','N04',5,350],['N01','N08',4,450],['N01','N10',10,200],
+  ['N02','N05',9,250],['N02','N09',7,300],['N02','N11',4,150],
+  ['N03','N10',12,180],['N03','N06',18,120],
+  ['N04','N07',6,300],['N04','N09',8,200],
+  ['N05','N09',10,220],
+  ['N06','N09',11,180],['N06','N07',8,250],
+  ['N07','N09',5,350],
+  ['N08','N10',7,300],
+  ['N10','N06',14,160],
+];
+const COLOR = {uni:'#7F77DD',ips:'#1D9E75',mov:'#EF9F27',com:'#D85A30',ref:'#888780'};
+const LABEL = {uni:'Universidad',ips:'IPS / Salud',mov:'Movilidad',com:'Comercio',ref:'Referencia'};
+const maxCap = Math.max(...EDGES.map(e=>e[3]));
+
+const map = L.map('map').setView([9.302, -75.397], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'© OpenStreetMap',maxZoom:18
+}).addTo(map);
+
+const nodeMap = {};
+NODES.forEach(n=>{ nodeMap[n.id]=n; });
+
+EDGES.forEach(([a,b,peso,cap])=>{
+  const na=nodeMap[a], nb=nodeMap[b];
+  const w = 1.5 + 5*(cap/maxCap);
+  const op = 0.35 + 0.55*(cap/maxCap);
+  const col = '#5F5E5A';
+  const line = L.polyline([[na.lat,na.lon],[nb.lat,nb.lon]],{
+    color: col, weight: w, opacity: op
+  }).addTo(map);
+  line.bindTooltip(
+    `<b>${na.id} ↔ ${nb.id}</b><br>${na.name} ↔ ${nb.name}<br>⏱ ${peso} min &nbsp;|&nbsp; 👥 ${cap} p/h`,
+    {sticky:true, className:'leaflet-custom-tip'}
+  );
+});
+
+NODES.forEach(n=>{
+  const col = COLOR[n.type];
+  const adj = EDGES.filter(e=>e[0]===n.id||e[1]===n.id);
+  const connLines = adj.map(e=>{
+    const other = e[0]===n.id ? e[1] : e[0];
+    return `<br>→ ${nodeMap[other].name} (${e[2]}min, ${e[3]}p/h)`;
+  }).join('');
+
+  const icon = L.divIcon({
+    html: `<div style="
+      background:white;
+      border:2.5px solid ${col};
+      color:${col};
+      font-weight:600;
+      font-size:10px;
+      width:36px;height:36px;
+      border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 1px 4px rgba(0,0,0,0.18);
+      font-family:sans-serif;
+      line-height:1;text-align:center;
+    ">${n.id}</div>`,
+    className:'',
+    iconSize:[36,36],
+    iconAnchor:[18,18]
+  });
+
+  const marker = L.marker([n.lat,n.lon],{icon}).addTo(map);
+  marker.bindPopup(`
+    <b style="color:${col}">${n.id} — ${n.name}</b><br>
+    <span style="color:#888;font-size:11px">${LABEL[n.type]}</span>
+    <hr style="margin:6px 0;border-color:#eee">
+    <b style="font-size:11px">Conexiones:</b>${connLines}
+  `, {maxWidth:220});
+});
+</script>
